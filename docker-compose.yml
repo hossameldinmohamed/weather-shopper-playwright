@@ -1,0 +1,25 @@
+# Local shop and tests together:
+#   docker compose up -d --wait shop        the shop at http://localhost:6464
+#   docker compose run --rm tests           the whole suite against it, inside a container
+#   docker compose down                     stop everything
+services:
+  shop:
+    build: docker/shop
+    ports:
+      - '6464:6464'
+
+  tests:
+    build: .
+    depends_on:
+      shop:
+        condition: service_healthy
+    environment:
+      BASE_URL: http://shop:6464
+      MOCK_WEATHER: ${MOCK_WEATHER:-false}
+      FAKER_SEED: ${FAKER_SEED:-}
+    # Chromium needs more shared memory than Docker's default 64 MB.
+    ipc: host
+    volumes:
+      - ./playwright-report:/app/playwright-report
+      - ./test-results:/app/test-results
+    profiles: [tests]

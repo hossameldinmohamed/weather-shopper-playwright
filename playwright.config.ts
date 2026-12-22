@@ -51,7 +51,13 @@ export default defineConfig<Options>({
             // A phone: Stripe opens its form in a popup instead of an iframe here.
             name: 'webkit',
             testIgnore: /unit\//,
-            use: { ...devices['iPhone 12'] },
+            use: {
+                ...devices['iPhone 12'],
+                // WebKit on Linux rejects the valid certificate of api.stripe.com ("Unacceptable
+                // TLS certificate"); Chromium, Firefox and Safari accept it. See the README,
+                // Troubleshooting. Only there, so macOS keeps checking certificates.
+                ignoreHTTPSErrors: process.platform === 'linux',
+            },
         },
     ],
 });
