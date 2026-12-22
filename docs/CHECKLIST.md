@@ -76,6 +76,7 @@ every phase leaves something that runs.
 - [x] Docker run of the suite, WebKit included
 - [x] Workflow validated with `actionlint`
 - [x] All README commands run as written
+- [ ] First run on GitHub Actions, GitHub Pages enabled for `gh-pages`, branch protection on `main`
 
 ## Ideas for later
 
