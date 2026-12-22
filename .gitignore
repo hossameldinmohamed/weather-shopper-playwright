@@ -24,6 +24,7 @@ site/
 *.log
 pr-comment.md
 results.json
+plan.json
 all-blob-reports/
 gh-pages/
 publish/
