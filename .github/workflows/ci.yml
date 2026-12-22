@@ -1,0 +1,341 @@
+# The CI pipeline: quality gate → tests in three browsers in parallel → one report for the run.
+# docs/ci-cd-guide.md explains every block of this file and how to build it from scratch.
+name: CI
+
+# ------------------------------------------------------------------ when it runs
+on:
+  # Every change that reaches main, and every pull request into it.
+  # A change to documentation alone cannot break a test, so it does not start a run.
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.vscode/**']
+  pull_request:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.vscode/**']
+
+  # The shop is a third-party site that changes without a commit here. A run every weekday
+  # morning (06:00 UTC) notices that, even when nobody pushes.
+  schedule:
+    - cron: '0 6 * * 1-5'
+
+  # The "Run workflow" button in the Actions tab, with a form. Pushes, pull requests and the
+  # schedule leave these inputs empty, and the env block below falls back to the defaults.
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Tests to run
+        type: choice
+        options: [all, e2e, regression]
+        default: all
+      browser:
+        description: Browser to run, or all of them in parallel
+        type: choice
+        options: [all, chromium, firefox, webkit]
+        default: all
+      shop:
+        description: The public site, or the shop built from source in a container
+        type: choice
+        options: [public, container]
+        default: public
+      mock_weather:
+        description: Give each scenario the temperature it needs instead of the random one
+        type: boolean
+        default: false
+      retries:
+        description: Retries for a failed test (a test that passes on a retry is reported as flaky)
+        type: choice
+        options: ['0', '1', '2']
+        default: '1'
+      faker_seed:
+        description: Faker seed, to replay the test data of an earlier run (empty for a new one)
+        type: string
+        default: ''
+
+# A manual run is named after its inputs, so the list of runs shows how each one ran.
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch'
+  && format('Manual · {0} · suite {1} · browser {2} · shop {3}{4}', github.ref_name, inputs.suite,
+  inputs.browser, inputs.shop, inputs.mock_weather && ' · mocked weather' || '')
+  || '' }}
+
+# Least privilege: jobs can read the code and nothing else, unless a job asks for more.
+permissions:
+  contents: read
+
+# A new push to a pull request makes its running pipeline pointless: cancel it.
+# Runs on main and manual runs are never cancelled by a newer one.
+concurrency:
+  group: ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# How the tests run, shared by every job. The tests read these as environment variables,
+# exactly as they read them from .env on a laptop.
+env:
+  SUITE: ${{ inputs.suite || 'all' }}
+  SHOP: ${{ inputs.shop || 'public' }}
+  BASE_URL: ${{ inputs.shop == 'container' && 'http://localhost:6464' || 'https://weathershopper.pythonanywhere.com' }}
+  MOCK_WEATHER: ${{ inputs.mock_weather && 'true' || 'false' }}
+  RETRIES: ${{ inputs.retries || '1' }}
+  FAKER_SEED: ${{ inputs.faker_seed || github.run_id }}
+  GREP: ${{ inputs.suite == 'e2e' && '@e2e' || inputs.suite == 'regression' && '@regression' || '' }}
+  BROWSERS: ${{ (!inputs.browser || inputs.browser == 'all') && '["chromium","firefox","webkit"]' || format('["{0}"]', inputs.browser) }}
+
+jobs:
+  # ---------------------------------------------------------------- 1. quality gate
+  # Seconds instead of minutes, and no browser starts while it fails.
+  quality:
+    name: 🧹 Quality gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BLOB_NAME: unit
+    outputs:
+      browsers: ${{ steps.browsers.outputs.list }}
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js with the npm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies exactly as locked
+        run: npm ci
+
+      - name: Write the run plan
+        run: |
+          mapfile -t projects < <(echo "$BROWSERS" | jq -r '.[] | "--project=" + .')
+          npx playwright test --list --reporter=json --project=unit "${projects[@]}" ${GREP:+"--grep=@unit|$GREP"} > plan.json
+          node scripts/run-plan.mjs plan.json
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Unit tests
+        run: npx playwright test --project=unit
+
+      - name: Pass the browser list to the test jobs
+        id: browsers
+        run: echo "list=$BROWSERS" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the unit test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: blob-report-unit
+          path: blob-report/
+          retention-days: 1
+
+      - name: Upload the unit Allure results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-results-unit
+          path: allure-results/
+          retention-days: 1
+
+  # ---------------------------------------------------------------- 2. browser tests
+  # One job per browser: they run in parallel, and a failure in one does not hide the others.
+  test:
+    name: 🧪 ${{ matrix.browser }}
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(needs.quality.outputs.browsers) }}
+    env:
+      BLOB_NAME: ${{ matrix.browser }}
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js with the npm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies exactly as locked
+        run: npm ci
+
+      # The browser build that matches the Playwright version in package-lock.json.
+      - name: Install ${{ matrix.browser }} and its system libraries
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      # The same command as on a laptop; --wait returns once the health check passes.
+      - name: Start the shop container
+        if: env.SHOP == 'container'
+        run: docker compose up -d --wait shop
+
+      - name: Run the tests
+        run: npx playwright test --project=${{ matrix.browser }} --retries="$RETRIES" ${GREP:+"--grep=$GREP"}
+
+      - name: Show the shop's log
+        if: failure() && env.SHOP == 'container'
+        run: docker compose logs shop
+
+      # Raw results with traces, screenshots and videos, for the report job to merge.
+      # Uploaded for failed runs too: that is when they are needed most.
+      - name: Upload the blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: blob-report-${{ matrix.browser }}
+          path: blob-report/
+          retention-days: 1
+
+      - name: Upload the Allure results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-results-${{ matrix.browser }}
+          path: allure-results/
+          retention-days: 1
+
+  # ---------------------------------------------------------------- 3. report
+  # One report for the whole run: Playwright HTML, Allure and the dashboard, published to
+  # GitHub Pages at /runs/<run number>/ and linked from the summary and the pull request.
+  report:
+    name: 📊 Report
+    needs: [quality, test]
+    if: ${{ !cancelled() && needs.quality.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # push the gh-pages branch
+      pull-requests: write # the comment with the results
+    # Runs publish one after another, so none of them overwrites another's report.
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    environment:
+      name: test-reports
+      url: ${{ steps.target.outputs.url }}
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js with the npm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies exactly as locked
+        run: npm ci
+
+      - name: Download the blob reports of every job
+        uses: actions/download-artifact@v8
+        with:
+          pattern: blob-report-*
+          path: all-blob-reports
+          merge-multiple: true
+
+      - name: Download the Allure results of every job
+        uses: actions/download-artifact@v8
+        with:
+          pattern: allure-results-*
+          path: allure-results
+          merge-multiple: true
+
+      # Pull requests from forks and from Dependabot get a read-only token: they keep the
+      # reports as an artifact and skip publishing and commenting.
+      - name: Decide where the reports go
+        id: target
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: |
+          pages="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
+          publish=false
+          if [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] && [ "$GITHUB_ACTOR" != "dependabot[bot]" ]; then publish=true; fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "dir=site/runs/$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          if [ "$publish" = true ]; then
+            echo "pages=$pages" >> "$GITHUB_OUTPUT"
+            echo "url=$pages/runs/$GITHUB_RUN_NUMBER/" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The published site holds the history of earlier runs. The first run finds no branch.
+      - name: Fetch the published site
+        if: steps.target.outputs.publish == 'true'
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: gh-pages
+
+      - name: Merge the reports of every browser
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ steps.target.outputs.dir }}/playwright
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_JSON_OUTPUT_FILE: results.json
+        run: npx playwright merge-reports --reporter html,json all-blob-reports
+
+      # Allure draws its trends from a history file; only runs on main add to it.
+      - name: Build the Allure report
+        env:
+          DIR: ${{ steps.target.outputs.dir }}
+        run: |
+          mkdir -p allure-history
+          cp gh-pages/allure-history/history.jsonl allure-history/ 2>/dev/null || true
+          npx allure generate allure-results --output "$DIR/allure"
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            mkdir -p site/allure-history
+            cp allure-history/history.jsonl site/allure-history/
+          fi
+
+      - name: Build the dashboard, the job summary and the PR comment
+        env:
+          PAGES_URL: ${{ steps.target.outputs.pages }}
+        run: node scripts/build-dashboard.mjs --results results.json --site site --previous gh-pages
+
+      - name: Keep the reports as an artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: ${{ steps.target.outputs.dir }}
+          retention-days: 14
+
+      # The new site is the old one plus this run; runs.json lists the runs worth keeping.
+      - name: Assemble the site
+        if: steps.target.outputs.publish == 'true'
+        run: |
+          mkdir publish
+          if [ -d gh-pages ]; then rsync -a --exclude .git gh-pages/ publish/; fi
+          rsync -a site/ publish/
+          keep=$(jq -r '.[].number' publish/runs.json)
+          for dir in publish/runs/*/; do
+            echo "$keep" | grep -qx "$(basename "$dir")" || rm -rf "$dir"
+          done
+
+      # One commit on gh-pages (force_orphan), so the repository does not grow with every run.
+      - name: Publish to GitHub Pages
+        if: steps.target.outputs.publish == 'true'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: publish
+          force_orphan: true
+          user_name: github-actions[bot]
+          user_email: 41898282+github-actions[bot]@users.noreply.github.com
+          commit_message: 'Reports of run #${{ github.run_number }}'
+
+      - name: Comment the results on the pull request
+        if: github.event_name == 'pull_request' && steps.target.outputs.publish == 'true'
+        uses: marocchino/sticky-pull-request-comment@v4
+        with:
+          header: test-results
+          path: pr-comment.md

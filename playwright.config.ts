@@ -8,11 +8,21 @@ const isCI = !!process.env.CI;
 // FAKER_SEED to get the same emails, cards and ZIP codes.
 process.env.FAKER_SEED ||= String(Math.floor(Math.random() * 1_000_000));
 
-// GitHub Actions: annotations on the run page, a blob to merge with the other browsers,
-// and raw Allure results. Locally: a list in the terminal and the HTML report.
+// GitHub Actions: annotations on the run page, a blob to merge with the other jobs' blobs
+// (named after the job, so they can share a folder), and raw Allure results.
+// Locally: a list in the terminal, the HTML report, and the JSON that `npm run dashboard` reads.
 const reporter: ReporterDescription[] = process.env.GITHUB_ACTIONS
-    ? [['list'], ['github'], ['blob'], ['allure-playwright', { resultsDir: 'allure-results' }]]
-    : [['list'], ['html', { open: 'never' }]];
+    ? [
+          ['list'],
+          ['github'],
+          ['blob', { fileName: `report-${process.env.BLOB_NAME ?? 'local'}.zip` }],
+          ['allure-playwright', { resultsDir: 'allure-results' }],
+      ]
+    : [
+          ['list'],
+          ['html', { open: 'never' }],
+          ['json', { outputFile: 'test-results/results.json' }],
+      ];
 
 export default defineConfig<Options>({
     testDir: './tests',

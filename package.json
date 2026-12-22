@@ -24,7 +24,7 @@
     "report:allure": "allure generate allure-results --output allure-report && allure open allure-report",
     "shop:up": "docker compose up -d --wait shop",
     "shop:down": "docker compose down",
-    "dashboard": "node scripts/build-dashboard.mjs",
+    "dashboard": "node scripts/build-dashboard.mjs --results test-results/results.json --site site --playwright-report playwright-report",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",

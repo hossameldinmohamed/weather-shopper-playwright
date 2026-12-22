@@ -7,6 +7,7 @@ playwright-report/
 blob-report/
 allure-results/
 allure-report/
+allure-history/
 site/
 /playwright/.cache/
 
@@ -21,3 +22,8 @@ site/
 .idea/
 .DS_Store
 *.log
+pr-comment.md
+results.json
+all-blob-reports/
+gh-pages/
+publish/
