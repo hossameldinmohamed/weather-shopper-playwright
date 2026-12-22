@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Test output: generated on every run, never committed
+test-results/
+playwright-report/
+blob-report/
+allure-results/
+allure-report/
+site/
+/playwright/.cache/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.log

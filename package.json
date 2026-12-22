@@ -1,0 +1,48 @@
+{
+  "name": "weather-shopper-playwright",
+  "version": "1.0.0",
+  "private": true,
+  "description": "End-to-end test automation for the Weather Shopper demo shop with Playwright, TypeScript and GitHub Actions.",
+  "author": "Hossam Eldin Mohamed (https://github.com/hossameldinmohamed)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hossameldinmohamed/weather-shopper-playwright.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:e2e": "playwright test --grep @e2e",
+    "test:regression": "playwright test --grep @regression",
+    "test:unit": "playwright test --project=unit",
+    "test:chromium": "playwright test --project=unit --project=chromium",
+    "test:headed": "playwright test --project=chromium --headed",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "report:allure": "allure generate allure-results --output allure-report && allure open allure-report",
+    "shop:up": "docker compose up -d --wait shop",
+    "shop:down": "docker compose down",
+    "dashboard": "node scripts/build-dashboard.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint && npm run format:check"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@faker-js/faker": "^10.6.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24.0.0",
+    "allure": "^3.34.1",
+    "allure-playwright": "^3.16.0",
+    "dotenv": "^17.2.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-playwright": "^2.12.3",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}
