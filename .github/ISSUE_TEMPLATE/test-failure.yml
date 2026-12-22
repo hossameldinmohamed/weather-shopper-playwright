@@ -1,0 +1,40 @@
+name: Failed test run
+description: A test failed in CI or locally, and it is not yet clear why.
+labels: [test-failure]
+body:
+  - type: input
+    id: run
+    attributes:
+      label: Link to the run
+      description: The GitHub Actions run, or the dashboard of the run.
+    validations:
+      required: true
+  - type: input
+    id: test
+    attributes:
+      label: Failed test and browser
+      placeholder: buy the cheapest sunscreens and pay with a card · webkit
+    validations:
+      required: true
+  - type: dropdown
+    id: cause
+    attributes:
+      label: First guess at the cause
+      options:
+        - The shop's known randomness (5% declined payments, no matching product)
+        - The shop or Stripe changed
+        - The environment (network, runner, browser version)
+        - A bug in the tests
+        - Not known yet
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message and failed step
+      render: text
+  - type: input
+    id: seed
+    attributes:
+      label: Faker seed of the run
+      description: Shown in the run plan and the dashboard. Rerun with it to get the same test data.

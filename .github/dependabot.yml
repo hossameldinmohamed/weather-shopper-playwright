@@ -1,0 +1,22 @@
+# Dependabot opens a pull request when a dependency has a new version. The CI pipeline then
+# proves whether the upgrade breaks anything before anyone merges it.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # Lint and format tools rarely break tests: one pull request for all of them.
+      tooling:
+        patterns: ['eslint*', '@eslint/*', 'typescript*', 'prettier', '@types/*']
+    # Playwright comes alone: a new version means new browsers, and the Dockerfile tag must follow.
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

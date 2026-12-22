@@ -1,0 +1,31 @@
+name: Bug in the shop
+description: The shop does something its requirements say it should not.
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open /sunscreen
+        2. Click "Add" twice on the same product
+        3. Open the cart
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+    validations:
+      required: true
+  - type: input
+    id: test
+    attributes:
+      label: Test that shows it
+      description: A test that fails on the bug, or is marked with test.fail() until it is fixed.

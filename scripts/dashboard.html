@@ -1303,6 +1303,13 @@
                         'div',
                         { class: 'inner' },
                         x.steps.length ? steps : '',
+                        x.error && x.status === 'flaky'
+                            ? el(
+                                  'div',
+                                  { style: 'color:var(--flaky);font-size:13px;margin-bottom:6px' },
+                                  'Passed on a retry. The attempt that failed said:',
+                              )
+                            : '',
                         x.error ? el('pre', { class: 'err' }, x.error) : '',
                         x.annotations.length
                             ? el(
