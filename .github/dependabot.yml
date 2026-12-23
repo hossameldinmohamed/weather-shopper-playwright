@@ -10,6 +10,14 @@ updates:
       # Lint and format tools rarely break tests: one pull request for all of them.
       tooling:
         patterns: ['eslint*', '@eslint/*', 'typescript*', 'prettier', '@types/*']
+    ignore:
+      # typescript-eslint supports TypeScript below 6.1 only: a newer TypeScript cannot install
+      # next to it, and the whole tooling group fails. Lift this once typescript-eslint allows it.
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
+      # The types follow the Node.js version in .nvmrc, not the newest Node.js.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     # Playwright comes alone: a new version means new browsers, and the Dockerfile tag must follow.
     open-pull-requests-limit: 5
 
