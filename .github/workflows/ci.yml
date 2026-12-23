@@ -25,7 +25,7 @@ on:
       suite:
         description: Tests to run
         type: choice
-        options: [all, e2e, regression]
+        options: [all, e2e, regression, a11y]
         default: all
       browser:
         description: Browser to run, or all of them in parallel
@@ -77,7 +77,7 @@ env:
   MOCK_WEATHER: ${{ inputs.mock_weather && 'true' || 'false' }}
   RETRIES: ${{ inputs.retries || '1' }}
   FAKER_SEED: ${{ inputs.faker_seed || github.run_id }}
-  GREP: ${{ inputs.suite == 'e2e' && '@e2e' || inputs.suite == 'regression' && '@regression' || '' }}
+  GREP: ${{ inputs.suite == 'e2e' && '@e2e' || inputs.suite == 'regression' && '@regression' || inputs.suite == 'a11y' && '@a11y' || '' }}
   BROWSERS: ${{ (!inputs.browser || inputs.browser == 'all') && '["chromium","firefox","webkit"]' || format('["{0}"]', inputs.browser) }}
 
 jobs:

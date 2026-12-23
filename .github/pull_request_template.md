@@ -10,7 +10,7 @@
 
 - [ ] `npm run check` passes (types, lint, formatting)
 - [ ] `npm test` passes locally, or the failure is explained below
-- [ ] New or changed tests are tagged (`@e2e`, `@regression` or `@unit`)
+- [ ] New or changed tests are tagged (`@e2e`, `@regression`, `@a11y` or `@unit`)
 - [ ] The README or docs are updated if a command or a behaviour changed
 
 ## Notes for the reviewer

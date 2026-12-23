@@ -31,6 +31,7 @@ const suiteLabel = {
     all: 'Full regression: every test',
     e2e: 'End-to-end flow (@e2e)',
     regression: 'Regression checks (@regression)',
+    a11y: 'Accessibility scans, WCAG 2.2 AA (@a11y)',
 };
 
 const lines = [

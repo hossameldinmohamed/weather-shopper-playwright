@@ -38,6 +38,6 @@ docs: explain the faker seed in the README
 - **Locators by role, label or text** (`getByRole`, `getByText`). A CSS selector needs an
   `eslint-disable` comment that gives the reason, because the page offers nothing better.
 - **No fixed waits.** `waitForTimeout` is rejected by ESLint; wait for a page state instead.
-- **Tag every test**: `@e2e`, `@regression` or `@unit`.
+- **Tag every test**: `@e2e`, `@regression`, `@a11y` or `@unit`.
 - **Do not hide the shop's randomness.** A declined payment fails the test with a message that
   names the cause. Retries make it visible as "flaky"; they do not make it disappear.
