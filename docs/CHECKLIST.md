@@ -81,6 +81,6 @@ every phase leaves something that runs.
 ## Ideas for later
 
 - [ ] Visual regression tests with `toHaveScreenshot()`
-- [ ] Accessibility checks with `@axe-core/playwright`
+- [x] Accessibility checks with `@axe-core/playwright`
 - [ ] API-level tests of the shop's `/cart` and `/confirmation` endpoints
 - [ ] Slack or Teams notification when `main` turns red

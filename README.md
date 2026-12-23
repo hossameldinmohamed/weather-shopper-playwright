@@ -5,18 +5,26 @@
 [![Playwright](https://img.shields.io/badge/Playwright-1.66-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](#run-it-in-docker)
+[![Accessibility](https://img.shields.io/badge/a11y-WCAG%202.2%20AA%20·%20axe--core-7c3aed)](#accessibility-checks-with-axe-core)
+[![Allure report](https://img.shields.io/badge/Allure-report-ff6c37)](https://hossameldinmohamed.github.io/weather-shopper-playwright/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 End-to-end test automation for [Weather Shopper](https://weathershopper.pythonanywhere.com), a
 demo shop made for practising test automation. The tests let the weather pick a shop, buy the
 two cheapest products the shop asks for, and pay with a Stripe test card, in Chromium, Firefox
-and WebKit on desktop and phone screens. Every run on GitHub Actions publishes an animated
+and WebKit on desktop and phone screens. An axe-core suite scans every page against WCAG 2.2 AA.
+Every run on GitHub Actions publishes an animated
 dashboard, a Playwright report and an Allure report.
 
 This README is also a **learning guide**. It explains not only what the project does but why
 each part exists, so you can build a similar project yourself.
 
-![The test dashboard of a run](docs/images/dashboard.png)
+| The customer journey, as the e2e test drives it                    | The dashboard every CI run publishes                      |
+| ------------------------------------------------------------------ | --------------------------------------------------------- |
+| ![The e2e test buying moisturizers](docs/images/purchase-flow.gif) | ![The animated test dashboard](docs/images/dashboard.gif) |
+
+<sub>Recorded from a real run: weather → cheapest products → cart → Stripe test card → payment
+success. Rebuild the GIFs with the steps in [Recording the README GIFs](#recording-the-readme-gifs).</sub>
 
 ## Contents
 
@@ -107,11 +115,12 @@ weather-shopper-playwright/
 │   ├── build-dashboard.mjs       # results → dashboard, job summary, PR comment
 │   └── dashboard.html            # the animated dashboard template
 ├── src/
-│   ├── data/                     # business rules and Stripe test cards
+│   ├── data/                     # business rules, Stripe test cards, a11y baseline
 │   ├── fixtures/test.ts          # test data and the weather mock, injected into tests
 │   ├── pages/                    # page objects: one class per page
 │   └── utils/products.ts         # price parsing and product choice (pure functions)
 ├── tests/
+│   ├── a11y/                     # axe-core scan of every page        @a11y
 │   ├── e2e/                      # the full customer journey          @e2e
 │   ├── regression/               # checks around the journey          @regression
 │   └── unit/                     # the rules, without a browser       @unit
@@ -250,8 +259,8 @@ entry, not a third test.
 
 ### Tags and suites
 
-Every test has a tag: `@e2e` (the customer journey), `@regression` (checks around it) or
-`@unit` (rules without a browser). `npm run test:e2e` runs one suite, CI can pick one in its form.
+Every test has a tag: `@e2e` (the customer journey), `@regression` (checks around it),
+`@a11y` (accessibility scans) or `@unit` (rules without a browser). `npm run test:e2e` runs one suite, CI can pick one in its form.
 
 ### Handling randomness: seeds and mocks
 
@@ -269,6 +278,29 @@ The shop is random on purpose. The project handles each kind differently:
 [tests/unit/shopping-logic.spec.ts](tests/unit/shopping-logic.spec.ts) checks the rules with
 boundary values (18, 19, 34, 35 °C) and every price format the shop uses, in milliseconds.
 When a rule is wrong, it fails here with a clear message, before any browser starts.
+
+### Accessibility checks with axe-core
+
+**What:** [tests/a11y/accessibility.spec.ts](tests/a11y/accessibility.spec.ts) opens every page a
+customer passes (home, both shops, a cart with a product in it) and scans it with
+[axe-core](https://github.com/dequelabs/axe-core) against WCAG 2.0, 2.1 and 2.2, levels A and AA.
+**Why:** a shop that a screen-reader user cannot use is broken too, and laws such as the European
+Accessibility Act point to WCAG AA. A rule engine cannot replace a manual check, but it finds the
+mechanical problems (missing alt text, contrast, labels) in milliseconds, on every run.
+
+The shop has accessibility bugs of its own: product images without alt text, text with too little
+contrast, no `lang` on the page, a list built wrong. They are listed per page in
+[`ACCESSIBILITY_BASELINE`](src/data/accessibility-baseline.ts), and the test fails when that list
+stops being true:
+
+| The scan finds                  | The test  | What to do                                           |
+| ------------------------------- | --------- | ---------------------------------------------------- |
+| exactly the known violations    | passes    | nothing                                              |
+| a violation that is not listed  | **fails** | the shop got worse: fix it, or list it with a reason |
+| a listed violation that is gone | **fails** | the shop got better: remove it from the list         |
+
+Every scan attaches its full axe-core result as `axe-results.json`, and every violation becomes an
+annotation (`a11y · serious`, `a11y · critical`) in the Playwright and Allure reports.
 
 ### Known bugs with `test.fail()`
 
@@ -342,6 +374,7 @@ cp .env.example .env
 npm test                     # everything: unit + 3 browsers
 npm run test:e2e             # only the customer journey (@e2e)
 npm run test:regression      # only the regression checks
+npm run test:a11y            # only the accessibility scans (@a11y)
 npm run test:unit            # only the rules, no browser, under a second
 npm run test:chromium        # unit tests + Chromium only
 ```
@@ -577,6 +610,7 @@ The push to `main` runs the pipeline once more and adds the run to the history o
 - Every test starts from a fresh browser context, so tests run in parallel in any order.
 - Random data, but seeded and printed, so any failure can be replayed.
 - Known bugs stay visible (`test.fail()`), flaky tests are reported, not hidden.
+- Accessibility is tested like behaviour: a baseline of known violations, red on any change.
 - `npm ci`, a pinned Playwright version and a pinned shop commit: the same versions everywhere.
 - A fast quality gate before the slow tests; least-privilege permissions in CI.
 
@@ -602,9 +636,32 @@ The push to `main` runs the pipeline once more and adds the run to the history o
 ### What could come next
 
 - Visual regression tests with `toHaveScreenshot()`.
-- Accessibility checks with `@axe-core/playwright`.
 - API tests of the shop's `/cart` and `/confirmation` endpoints, faster than the UI.
 - A Slack or Teams message when `main` turns red.
+
+### Recording the README GIFs
+
+Both GIFs come from real runs, recorded with Playwright's video option and converted with
+[ffmpeg](https://ffmpeg.org):
+
+```bash
+# 1. The purchase flow: a config that films the e2e test, slowed down so the eye can follow
+cat > record.config.ts <<'TS'
+import base from './playwright.config';
+import { defineConfig } from '@playwright/test';
+export default defineConfig({ ...base, reporter: 'line', outputDir: 'recording',
+  projects: [{ name: 'rec', testIgnore: /unit\//, use: { viewport: { width: 1280, height: 720 },
+    video: { mode: 'on', size: { width: 1280, height: 720 } }, launchOptions: { slowMo: 350 } } }] });
+TS
+MOCK_WEATHER=true npx playwright test -c record.config.ts tests/e2e -g moisturizers
+
+# 2. A two-pass GIF: build a palette from the video, then use it (sharp text, small file)
+ffmpeg -i recording/*/video.webm -vf "tpad=stop_mode=clone:stop_duration=2,fps=8,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" docs/images/purchase-flow.gif
+rm -rf record.config.ts recording
+```
+
+The dashboard GIF is the same idea: `npm test`, `npm run dashboard`, serve `site/` with any static
+server, and film the page with a `recordVideo` browser context while it scrolls.
 
 ---
 
