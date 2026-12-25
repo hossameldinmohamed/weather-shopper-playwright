@@ -1,0 +1,1 @@
+{"id":"4206be31718ade1ff83b6519d36b550d.84e28e814b821ed013329cc8dbc467e0","fullName":"regression/payment.spec.ts › a card number with a wrong check digit is refused","name":"a card number with a wrong check digit is refused","status":"passed","testResultsByEnv":{"default":"141caf30401079dd23a082cbc790cdb4"}}

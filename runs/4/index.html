@@ -1,0 +1,1390 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Weather Shopper · Test dashboard</title>
+        <!--
+  The template of the test dashboard. scripts/build-dashboard.mjs replaces the DATA placeholder
+  below with the results of one run. Plain HTML, CSS and JavaScript: no build step, no library.
+-->
+        <style>
+            :root {
+                --bg: #0b1020;
+                --panel: #121a30;
+                --panel-2: #18223d;
+                --line: #26324f;
+                --text: #e7ecf7;
+                --muted: #8b97b5;
+                --pass: #22c55e;
+                --fail: #ef4444;
+                --flaky: #f59e0b;
+                --skip: #64748b;
+                --bug: #a78bfa;
+                --accent: #38bdf8;
+                --accent-2: #818cf8;
+                --radius: 16px;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            html {
+                color-scheme: dark;
+            }
+            body {
+                margin: 0;
+                font:
+                    15px/1.5 system-ui,
+                    -apple-system,
+                    'Segoe UI',
+                    Roboto,
+                    sans-serif;
+                color: var(--text);
+                background: var(--bg);
+                background-image:
+                    radial-gradient(1200px 600px at 10% -10%, #1e3a8a55, transparent),
+                    radial-gradient(900px 500px at 100% 0%, #6d28d955, transparent);
+                min-height: 100vh;
+            }
+            a {
+                color: var(--accent);
+                text-decoration: none;
+            }
+            a:hover {
+                text-decoration: underline;
+            }
+            .wrap {
+                max-width: 1240px;
+                margin: 0 auto;
+                padding: 32px 20px 64px;
+            }
+            h2 {
+                font-size: 15px;
+                text-transform: uppercase;
+                letter-spacing: 0.08em;
+                color: var(--muted);
+                margin: 0 0 16px;
+                font-weight: 600;
+            }
+
+            /* --------------------------------------------------------- entrance */
+            .reveal {
+                opacity: 0;
+                transform: translateY(18px);
+                animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+            }
+            @keyframes rise {
+                to {
+                    opacity: 1;
+                    transform: none;
+                }
+            }
+
+            /* --------------------------------------------------------- header */
+            header {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 24px;
+                align-items: center;
+                justify-content: space-between;
+                margin-bottom: 28px;
+            }
+            .title h1 {
+                margin: 0;
+                font-size: 30px;
+                letter-spacing: -0.02em;
+            }
+            .title h1 span {
+                background: linear-gradient(90deg, var(--accent), var(--accent-2));
+                -webkit-background-clip: text;
+                background-clip: text;
+                color: transparent;
+            }
+            .meta {
+                color: var(--muted);
+                margin-top: 6px;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px 16px;
+            }
+            .meta b {
+                color: var(--text);
+                font-weight: 600;
+            }
+            .badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 10px;
+                padding: 12px 22px;
+                border-radius: 999px;
+                font-weight: 800;
+                letter-spacing: 0.1em;
+                font-size: 15px;
+            }
+            .badge.passed {
+                background: #22c55e1f;
+                color: var(--pass);
+                box-shadow:
+                    0 0 0 1px #22c55e66,
+                    0 0 32px #22c55e44;
+                animation: glow-pass 2.4s ease-in-out infinite;
+            }
+            .badge.failed {
+                background: #ef44441f;
+                color: var(--fail);
+                box-shadow:
+                    0 0 0 1px #ef444466,
+                    0 0 32px #ef444444;
+                animation: glow-fail 1.6s ease-in-out infinite;
+            }
+            .badge i {
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+                background: currentColor;
+            }
+            @keyframes glow-pass {
+                50% {
+                    box-shadow:
+                        0 0 0 1px #22c55e99,
+                        0 0 48px #22c55e77;
+                }
+            }
+            @keyframes glow-fail {
+                50% {
+                    box-shadow:
+                        0 0 0 1px #ef4444cc,
+                        0 0 56px #ef444499;
+                }
+            }
+            .links {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+                margin-bottom: 28px;
+            }
+            .links a {
+                padding: 9px 16px;
+                border-radius: 10px;
+                background: var(--panel);
+                border: 1px solid var(--line);
+                color: var(--text);
+                font-weight: 600;
+                transition:
+                    transform 0.2s,
+                    border-color 0.2s;
+            }
+            .links a:hover {
+                transform: translateY(-2px);
+                border-color: var(--accent);
+                text-decoration: none;
+            }
+
+            /* --------------------------------------------------------- panels and grid */
+            .panel {
+                background: linear-gradient(180deg, var(--panel), var(--panel-2));
+                border: 1px solid var(--line);
+                border-radius: var(--radius);
+                padding: 22px;
+            }
+            .grid {
+                display: grid;
+                gap: 18px;
+                margin-bottom: 18px;
+            }
+            .g-kpi {
+                grid-template-columns: repeat(6, 1fr);
+            }
+            .g-2 {
+                grid-template-columns: 360px 1fr;
+            }
+            @media (max-width: 980px) {
+                .g-kpi {
+                    grid-template-columns: repeat(3, 1fr);
+                }
+                .g-2 {
+                    grid-template-columns: 1fr;
+                }
+            }
+            @media (max-width: 560px) {
+                .g-kpi {
+                    grid-template-columns: repeat(2, 1fr);
+                }
+            }
+
+            /* --------------------------------------------------------- KPI cards */
+            .kpi {
+                position: relative;
+                overflow: hidden;
+            }
+            .kpi .n {
+                font-size: 34px;
+                font-weight: 800;
+                letter-spacing: -0.02em;
+                font-variant-numeric: tabular-nums;
+            }
+            .kpi .l {
+                color: var(--muted);
+                font-size: 13px;
+            }
+            .kpi::after {
+                content: '';
+                position: absolute;
+                inset: auto -20% -60% auto;
+                width: 120px;
+                height: 120px;
+                border-radius: 50%;
+                background: var(--c, var(--accent));
+                opacity: 0.12;
+                filter: blur(8px);
+            }
+
+            /* --------------------------------------------------------- donut */
+            .donut {
+                display: grid;
+                place-items: center;
+                position: relative;
+            }
+            .donut svg {
+                width: 230px;
+                height: 230px;
+                transform: rotate(-90deg);
+            }
+            .donut circle {
+                fill: none;
+                stroke-width: 22;
+            }
+            .donut .seg {
+                transition: stroke-dasharray 1.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+                stroke-linecap: butt;
+            }
+            .donut .center {
+                position: absolute;
+                text-align: center;
+            }
+            .donut .center .n {
+                font-size: 40px;
+                font-weight: 800;
+            }
+            .legend {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 8px 16px;
+                margin-top: 14px;
+                color: var(--muted);
+                font-size: 13px;
+            }
+            .legend i {
+                display: inline-block;
+                width: 10px;
+                height: 10px;
+                border-radius: 3px;
+                margin-right: 6px;
+                vertical-align: -1px;
+            }
+
+            /* --------------------------------------------------------- browser cards */
+            .browsers {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+                gap: 14px;
+            }
+            .browser {
+                background: #0f172a88;
+                border: 1px solid var(--line);
+                border-radius: 12px;
+                padding: 16px;
+            }
+            .browser .name {
+                font-weight: 700;
+                display: flex;
+                justify-content: space-between;
+            }
+            .browser .name small {
+                color: var(--muted);
+                font-weight: 500;
+            }
+            .bar {
+                height: 10px;
+                border-radius: 99px;
+                background: #1e293b;
+                overflow: hidden;
+                display: flex;
+                margin: 12px 0 8px;
+            }
+            .bar span {
+                height: 100%;
+                width: 0;
+                transition: width 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+            }
+            .browser .nums {
+                color: var(--muted);
+                font-size: 13px;
+                display: flex;
+                gap: 12px;
+            }
+
+            /* --------------------------------------------------------- journey */
+            .journey-head {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                gap: 12px;
+                align-items: center;
+                margin-bottom: 8px;
+            }
+            select {
+                background: var(--panel-2);
+                color: var(--text);
+                border: 1px solid var(--line);
+                border-radius: 10px;
+                padding: 8px 12px;
+                font: inherit;
+                max-width: 100%;
+            }
+            #journey svg {
+                width: 100%;
+                height: auto;
+                display: block;
+            }
+            .edge {
+                fill: none;
+                stroke: #334155;
+                stroke-width: 3;
+            }
+            .edge.on {
+                stroke: url(#flow);
+                stroke-dasharray: 10 10;
+                animation: flow 1s linear infinite;
+            }
+            .edge.bad {
+                stroke: var(--fail);
+                stroke-dasharray: 4 8;
+                animation: flow 1.6s linear infinite;
+                opacity: 0.6;
+            }
+            @keyframes flow {
+                to {
+                    stroke-dashoffset: -20;
+                }
+            }
+            .node rect {
+                fill: #0f172a;
+                stroke: #334155;
+                stroke-width: 2;
+                transition:
+                    fill 0.5s,
+                    stroke 0.5s;
+            }
+            .node text {
+                fill: var(--muted);
+                font-size: 14px;
+                font-weight: 600;
+                text-anchor: middle;
+                transition: fill 0.5s;
+            }
+            .node .icon {
+                font-size: 26px;
+            }
+            .node.passed rect {
+                stroke: var(--pass);
+                fill: #052e16;
+            }
+            .node.passed text {
+                fill: #bbf7d0;
+            }
+            .node.failed rect {
+                stroke: var(--fail);
+                fill: #450a0a;
+            }
+            .node.failed text {
+                fill: #fecaca;
+            }
+            .node .ring {
+                fill: none;
+                stroke: var(--fail);
+                stroke-width: 2;
+                opacity: 0;
+            }
+            .node.failed .ring {
+                animation: ring 1.4s ease-out infinite;
+            }
+            @keyframes ring {
+                0% {
+                    opacity: 0.9;
+                    transform: scale(1);
+                }
+                100% {
+                    opacity: 0;
+                    transform: scale(1.25);
+                }
+            }
+            .node .ring {
+                transform-box: fill-box;
+                transform-origin: center;
+            }
+            .packet {
+                fill: #fff;
+                filter: drop-shadow(0 0 6px var(--accent));
+            }
+            .journey-note {
+                color: var(--muted);
+                font-size: 13px;
+                margin-top: 8px;
+                min-height: 20px;
+            }
+            .journey-note b {
+                color: var(--text);
+            }
+
+            /* --------------------------------------------------------- timeline */
+            .lane {
+                display: grid;
+                grid-template-columns: 90px 1fr;
+                gap: 12px;
+                align-items: center;
+                margin: 10px 0;
+            }
+            .lane .who {
+                color: var(--muted);
+                font-weight: 600;
+                font-size: 13px;
+            }
+            .track {
+                position: relative;
+                height: 26px;
+                background: #0f172a;
+                border-radius: 8px;
+                border: 1px solid var(--line);
+            }
+            .track .t {
+                position: absolute;
+                top: 3px;
+                height: 18px;
+                border-radius: 5px;
+                transform-origin: left;
+                transform: scaleX(0);
+                animation: grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+                cursor: pointer;
+            }
+            @keyframes grow {
+                to {
+                    transform: scaleX(1);
+                }
+            }
+            .track .t:hover {
+                outline: 2px solid #fff;
+                z-index: 2;
+            }
+            .axis {
+                display: flex;
+                justify-content: space-between;
+                color: var(--muted);
+                font-size: 12px;
+                margin-left: 102px;
+            }
+
+            /* --------------------------------------------------------- history */
+            #history svg {
+                width: 100%;
+                height: 200px;
+                display: block;
+            }
+            .hbar {
+                transform-box: fill-box;
+                transform-origin: bottom;
+                transform: scaleY(0);
+                animation: rise-bar 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+            }
+            @keyframes rise-bar {
+                to {
+                    transform: scaleY(1);
+                }
+            }
+            .trend {
+                fill: none;
+                stroke: var(--accent);
+                stroke-width: 2.5;
+                stroke-dasharray: 2000;
+                stroke-dashoffset: 2000;
+                animation: draw 2s ease forwards 0.4s;
+            }
+            @keyframes draw {
+                to {
+                    stroke-dashoffset: 0;
+                }
+            }
+            .empty {
+                color: var(--muted);
+                padding: 30px 0;
+                text-align: center;
+            }
+
+            /* --------------------------------------------------------- table */
+            .filters {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-bottom: 14px;
+                align-items: center;
+            }
+            .chip {
+                border: 1px solid var(--line);
+                background: transparent;
+                color: var(--muted);
+                padding: 6px 12px;
+                border-radius: 99px;
+                cursor: pointer;
+                font: inherit;
+                font-size: 13px;
+            }
+            .chip.on {
+                color: var(--text);
+                border-color: var(--accent);
+                background: #38bdf81a;
+            }
+            .search {
+                margin-left: auto;
+                background: var(--panel-2);
+                border: 1px solid var(--line);
+                color: var(--text);
+                border-radius: 10px;
+                padding: 7px 12px;
+                font: inherit;
+                min-width: 220px;
+            }
+            .row {
+                border-top: 1px solid var(--line);
+            }
+            .row > button {
+                all: unset;
+                display: grid;
+                grid-template-columns: 26px 1fr 100px 90px;
+                gap: 10px;
+                width: 100%;
+                padding: 12px 4px;
+                cursor: pointer;
+                align-items: center;
+            }
+            .row > button:hover {
+                background: #ffffff08;
+            }
+            .row .ttl small {
+                color: var(--muted);
+                display: block;
+                font-size: 12px;
+            }
+            .tag {
+                display: inline-block;
+                font-size: 11px;
+                padding: 1px 7px;
+                border-radius: 99px;
+                background: #818cf826;
+                color: #c7d2fe;
+                margin-left: 6px;
+            }
+            .dot {
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+            }
+            .right {
+                text-align: right;
+                color: var(--muted);
+                font-variant-numeric: tabular-nums;
+            }
+            .details {
+                display: grid;
+                grid-template-rows: 0fr;
+                transition: grid-template-rows 0.35s ease;
+            }
+            .row.open .details {
+                grid-template-rows: 1fr;
+            }
+            .details > div {
+                overflow: hidden;
+            }
+            .details .inner {
+                padding: 4px 4px 16px 40px;
+            }
+            .steps {
+                list-style: none;
+                padding: 0;
+                margin: 0 0 10px;
+            }
+            .steps li {
+                display: flex;
+                justify-content: space-between;
+                gap: 12px;
+                padding: 4px 0;
+                color: var(--muted);
+                font-size: 13px;
+                border-bottom: 1px dashed #26324f;
+            }
+            .steps li.bad {
+                color: #fecaca;
+            }
+            pre.err {
+                background: #1f0a0a;
+                border: 1px solid #7f1d1d;
+                color: #fecaca;
+                padding: 12px;
+                border-radius: 10px;
+                overflow: auto;
+                font-size: 12.5px;
+                white-space: pre-wrap;
+            }
+            .runs {
+                display: flex;
+                gap: 6px;
+                flex-wrap: wrap;
+            }
+            .runs a {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 5px 10px;
+                border-radius: 8px;
+                background: #0f172a;
+                border: 1px solid var(--line);
+                color: var(--text);
+                font-size: 13px;
+            }
+            .runs a.current {
+                border-color: var(--accent);
+            }
+            footer {
+                color: var(--muted);
+                font-size: 13px;
+                text-align: center;
+                margin-top: 30px;
+            }
+            .tip {
+                position: fixed;
+                pointer-events: none;
+                background: #020617ee;
+                border: 1px solid var(--line);
+                padding: 8px 10px;
+                border-radius: 8px;
+                font-size: 12.5px;
+                opacity: 0;
+                transition: opacity 0.15s;
+                z-index: 10;
+                max-width: 320px;
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                *,
+                *::before,
+                *::after {
+                    animation: none !important;
+                    transition: none !important;
+                }
+                .reveal {
+                    opacity: 1;
+                    transform: none;
+                }
+                .track .t,
+                .hbar {
+                    transform: none;
+                }
+                .trend {
+                    stroke-dashoffset: 0;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <header class="reveal">
+                <div class="title">
+                    <h1>Weather Shopper · <span>Test dashboard</span></h1>
+                    <div class="meta" id="meta"></div>
+                </div>
+                <div class="badge" id="badge"><i></i><span></span></div>
+            </header>
+
+            <nav class="links reveal" id="links" style="animation-delay: 0.05s"></nav>
+
+            <section class="grid g-kpi" id="kpis"></section>
+
+            <section class="grid g-2">
+                <div class="panel reveal" style="animation-delay: 0.25s">
+                    <h2>Results</h2>
+                    <div class="donut" id="donut"></div>
+                    <div class="legend" id="legend"></div>
+                </div>
+                <div class="panel reveal" style="animation-delay: 0.3s">
+                    <h2>Browsers and screens</h2>
+                    <div class="browsers" id="browsers"></div>
+                </div>
+            </section>
+
+            <section
+                class="panel reveal"
+                style="animation-delay: 0.35s; margin-bottom: 18px"
+                id="journey"
+            >
+                <div class="journey-head">
+                    <h2 style="margin: 0">Customer journey through the shop</h2>
+                    <select id="journey-test" aria-label="Test whose journey is shown"></select>
+                </div>
+                <div id="journey-map"></div>
+                <div class="journey-note" id="journey-note"></div>
+            </section>
+
+            <section class="panel reveal" style="animation-delay: 0.4s; margin-bottom: 18px">
+                <h2>Timeline</h2>
+                <div id="timeline"></div>
+            </section>
+
+            <section
+                class="panel reveal"
+                style="animation-delay: 0.45s; margin-bottom: 18px"
+                id="history"
+            >
+                <h2 id="history-title">History of main</h2>
+                <div id="history-chart"></div>
+                <div class="runs" id="runs" style="margin-top: 14px"></div>
+            </section>
+
+            <section class="panel reveal" style="animation-delay: 0.5s">
+                <h2>Tests</h2>
+                <div class="filters" id="filters"></div>
+                <div id="tests"></div>
+            </section>
+
+            <footer id="footer"></footer>
+        </div>
+        <div class="tip" id="tip"></div>
+
+        <script>
+            const DATA = {"run":{"number":"4","status":"passed","branch":"main","sha":"547ff95","commitUrl":"https://github.com/hossameldinmohamed/weather-shopper-playwright/commit/547ff95276b656e3617063363f456fa641ae72b4","actionsUrl":"https://github.com/hossameldinmohamed/weather-shopper-playwright/actions/runs/51338098673","repoUrl":"https://github.com/hossameldinmohamed/weather-shopper-playwright","repository":"hossameldinmohamed/weather-shopper-playwright","event":"schedule","startedAt":"2026-12-23T12:59:23.493Z","duration":110659,"suite":"all","shop":"public","mockWeather":false,"seed":"51338098673","playwright":"1.66.1","isDefaultBranch":true},"totals":{"total":41,"passed":37,"failed":0,"flaky":1,"skipped":0,"known-bug":3,"duration":123470,"passRate":100},"projects":[{"name":"chromium","total":8,"passed":7,"failed":0,"flaky":0,"skipped":0,"known-bug":1,"duration":27771,"passRate":100},{"name":"firefox","total":8,"passed":7,"failed":0,"flaky":0,"skipped":0,"known-bug":1,"duration":39207,"passRate":100},{"name":"webkit","total":8,"passed":6,"failed":0,"flaky":1,"skipped":0,"known-bug":1,"duration":56446,"passRate":100},{"name":"unit","total":17,"passed":17,"failed":0,"flaky":0,"skipped":0,"known-bug":0,"duration":46,"passRate":100}],"tests":[{"title":"buy the cheapest moisturizers and pay with a card","file":"e2e/purchase.spec.ts","project":"chromium","tags":["@e2e"],"status":"passed","duration":7229,"retries":0,"start":67567,"error":"","failedStep":null,"steps":[{"title":"Home · wait for weather that calls for moisturizers","page":"Home","duration":551,"failed":false},{"title":"Home · open the moisturizers","page":"Home","duration":430,"failed":false},{"title":"Shop · add the cheapest Aloe and Almond","page":"Shop","duration":104,"failed":false},{"title":"Shop · open the cart","page":"Shop","duration":763,"failed":false},{"title":"Cart · check the items and the total","page":"Cart","duration":54,"failed":false},{"title":"Cart · open the Stripe form","page":"Cart","duration":249,"failed":false},{"title":"Stripe · pay 419 with a Visa test card","page":"Stripe","duration":1816,"failed":false},{"title":"Stripe · wait for the shop to confirm","page":"Stripe","duration":2979,"failed":false},{"title":"Confirmation · check that the payment succeeded","page":"Confirmation","duration":28,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"passed","Stripe":"passed","Confirmation":"passed"},"annotations":["faker seed: FAKER_SEED=51338098673"],"reportLink":"playwright/index.html#?q=p%3Achromium%20%22buy%20the%20cheapest%20moisturizers%20and%20pay%20with%20a%20card%22"},{"title":"buy the cheapest moisturizers and pay with a card","file":"e2e/purchase.spec.ts","project":"firefox","tags":["@e2e"],"status":"passed","duration":10609,"retries":0,"start":40749,"error":"","failedStep":null,"steps":[{"title":"Home · wait for weather that calls for moisturizers","page":"Home","duration":1332,"failed":false},{"title":"Home · open the moisturizers","page":"Home","duration":647,"failed":false},{"title":"Shop · add the cheapest Aloe and Almond","page":"Shop","duration":336,"failed":false},{"title":"Shop · open the cart","page":"Shop","duration":738,"failed":false},{"title":"Cart · check the items and the total","page":"Cart","duration":321,"failed":false},{"title":"Cart · open the Stripe form","page":"Cart","duration":325,"failed":false},{"title":"Stripe · pay 394 with a Visa test card","page":"Stripe","duration":2206,"failed":false},{"title":"Stripe · wait for the shop to confirm","page":"Stripe","duration":3185,"failed":false},{"title":"Confirmation · check that the payment succeeded","page":"Confirmation","duration":74,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"passed","Stripe":"passed","Confirmation":"passed"},"annotations":["faker seed: FAKER_SEED=51338098673"],"reportLink":"playwright/index.html#?q=p%3Afirefox%20%22buy%20the%20cheapest%20moisturizers%20and%20pay%20with%20a%20card%22"},{"title":"buy the cheapest moisturizers and pay with a card","file":"e2e/purchase.spec.ts","project":"webkit","tags":["@e2e"],"status":"passed","duration":14505,"retries":0,"start":79781,"error":"","failedStep":null,"steps":[{"title":"Home · wait for weather that calls for moisturizers","page":"Home","duration":871,"failed":false},{"title":"Home · open the moisturizers","page":"Home","duration":1749,"failed":false},{"title":"Shop · add the cheapest Aloe and Almond","page":"Shop","duration":306,"failed":false},{"title":"Shop · open the cart","page":"Shop","duration":654,"failed":false},{"title":"Cart · check the items and the total","page":"Cart","duration":110,"failed":false},{"title":"Cart · open the Stripe form","page":"Cart","duration":1128,"failed":false},{"title":"Stripe · pay 327 with a Visa test card","page":"Stripe","duration":5132,"failed":false},{"title":"Stripe · wait for the shop to confirm","page":"Stripe","duration":2104,"failed":false},{"title":"Confirmation · check that the payment succeeded","page":"Confirmation","duration":15,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"passed","Stripe":"passed","Confirmation":"passed"},"annotations":["faker seed: FAKER_SEED=51338098673"],"reportLink":"playwright/index.html#?q=p%3Awebkit%20%22buy%20the%20cheapest%20moisturizers%20and%20pay%20with%20a%20card%22"},{"title":"buy the cheapest sunscreens and pay with a card","file":"e2e/purchase.spec.ts","project":"chromium","tags":["@e2e"],"status":"passed","duration":7188,"retries":0,"start":67553,"error":"","failedStep":null,"steps":[{"title":"Home · wait for weather that calls for sunscreens","page":"Home","duration":749,"failed":false},{"title":"Home · open the sunscreens","page":"Home","duration":450,"failed":false},{"title":"Shop · add the cheapest SPF-50 and SPF-30","page":"Shop","duration":125,"failed":false},{"title":"Shop · open the cart","page":"Shop","duration":528,"failed":false},{"title":"Cart · check the items and the total","page":"Cart","duration":56,"failed":false},{"title":"Cart · open the Stripe form","page":"Cart","duration":250,"failed":false},{"title":"Stripe · pay 338 with a Mastercard (debit) test card","page":"Stripe","duration":1820,"failed":false},{"title":"Stripe · wait for the shop to confirm","page":"Stripe","duration":2966,"failed":false},{"title":"Confirmation · check that the payment succeeded","page":"Confirmation","duration":29,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"passed","Stripe":"passed","Confirmation":"passed"},"annotations":["faker seed: FAKER_SEED=51338098673"],"reportLink":"playwright/index.html#?q=p%3Achromium%20%22buy%20the%20cheapest%20sunscreens%20and%20pay%20with%20a%20card%22"},{"title":"buy the cheapest sunscreens and pay with a card","file":"e2e/purchase.spec.ts","project":"firefox","tags":["@e2e"],"status":"passed","duration":10767,"retries":0,"start":40789,"error":"","failedStep":null,"steps":[{"title":"Home · wait for weather that calls for sunscreens","page":"Home","duration":1722,"failed":false},{"title":"Home · open the sunscreens","page":"Home","duration":513,"failed":false},{"title":"Shop · add the cheapest SPF-50 and SPF-30","page":"Shop","duration":448,"failed":false},{"title":"Shop · open the cart","page":"Shop","duration":659,"failed":false},{"title":"Cart · check the items and the total","page":"Cart","duration":268,"failed":false},{"title":"Cart · open the Stripe form","page":"Cart","duration":382,"failed":false},{"title":"Stripe · pay 338 with a Mastercard (debit) test card","page":"Stripe","duration":1952,"failed":false},{"title":"Stripe · wait for the shop to confirm","page":"Stripe","duration":3231,"failed":false},{"title":"Confirmation · check that the payment succeeded","page":"Confirmation","duration":93,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"passed","Stripe":"passed","Confirmation":"passed"},"annotations":["faker seed: FAKER_SEED=51338098673"],"reportLink":"playwright/index.html#?q=p%3Afirefox%20%22buy%20the%20cheapest%20sunscreens%20and%20pay%20with%20a%20card%22"},{"title":"buy the cheapest sunscreens and pay with a card","file":"e2e/purchase.spec.ts","project":"webkit","tags":["@e2e"],"status":"flaky","duration":17014,"retries":1,"start":87680,"error":"Error: The shop offered no SPF-50 product this time:\n  - Paul Magnificient SPF-30: 121\n  - Robert Herbals Sunblock SPF-40: 350\n  - Magnus Resistant Sunscreen SPF-30: 140\n  - Vladimir Sun Expert SPF-30: 160\n  - Vishy La Shield Sunscreen spf-30: 195\n  - Vassily Brilliant SPF-30: 116\n\nexpect(received).toBeDefined()\n\nReceived: undefined\n","failedStep":null,"steps":[{"title":"Home · wait for weather that calls for sunscreens","page":"Home","duration":704,"failed":false},{"title":"Home · open the sunscreens","page":"Home","duration":928,"failed":false},{"title":"Shop · add the cheapest SPF-50 and SPF-30","page":"Shop","duration":196,"failed":false},{"title":"Shop · open the cart","page":"Shop","duration":456,"failed":false},{"title":"Cart · check the items and the total","page":"Cart","duration":94,"failed":false},{"title":"Cart · open the Stripe form","page":"Cart","duration":503,"failed":false},{"title":"Stripe · pay 343 with a Mastercard (debit) test card","page":"Stripe","duration":4662,"failed":false},{"title":"Stripe · wait for the shop to confirm","page":"Stripe","duration":2265,"failed":false},{"title":"Confirmation · check that the payment succeeded","page":"Confirmation","duration":14,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"passed","Stripe":"passed","Confirmation":"passed"},"annotations":["faker seed: FAKER_SEED=51338098673"],"reportLink":"playwright/index.html#?q=p%3Awebkit%20%22buy%20the%20cheapest%20sunscreens%20and%20pay%20with%20a%20card%22"},{"title":"a card number with a wrong check digit is refused","file":"regression/payment.spec.ts","project":"chromium","tags":["@regression"],"status":"passed","duration":8223,"retries":0,"start":74864,"error":"","failedStep":null,"steps":[{"title":"Shop · put a sunscreen in the cart","page":"Shop","duration":1065,"failed":false},{"title":"Cart · open the Stripe form","page":"Cart","duration":165,"failed":false},{"title":"Stripe · type the invalid card number and click Pay","page":"Stripe","duration":6825,"failed":false},{"title":"Cart · check that the order is still in the cart","page":"Cart","duration":16,"failed":false}],"journey":{"Home":"unvisited","Shop":"passed","Cart":"passed","Stripe":"passed","Confirmation":"unvisited"},"annotations":["faker seed: FAKER_SEED=51338098673"],"reportLink":"playwright/index.html#?q=p%3Achromium%20%22a%20card%20number%20with%20a%20wrong%20check%20digit%20is%20refused%22"},{"title":"a card number with a wrong check digit is refused","file":"regression/payment.spec.ts","project":"firefox","tags":["@regression"],"status":"passed","duration":9616,"retries":0,"start":51974,"error":"","failedStep":null,"steps":[{"title":"Shop · put a sunscreen in the cart","page":"Shop","duration":1594,"failed":false},{"title":"Cart · open the Stripe form","page":"Cart","duration":602,"failed":false},{"title":"Stripe · type the invalid card number and click Pay","page":"Stripe","duration":6949,"failed":false},{"title":"Cart · check that the order is still in the cart","page":"Cart","duration":50,"failed":false}],"journey":{"Home":"unvisited","Shop":"passed","Cart":"passed","Stripe":"passed","Confirmation":"unvisited"},"annotations":["faker seed: FAKER_SEED=51338098673"],"reportLink":"playwright/index.html#?q=p%3Afirefox%20%22a%20card%20number%20with%20a%20wrong%20check%20digit%20is%20refused%22"},{"title":"a card number with a wrong check digit is refused","file":"regression/payment.spec.ts","project":"webkit","tags":["@regression"],"status":"passed","duration":13042,"retries":0,"start":95064,"error":"","failedStep":null,"steps":[{"title":"Shop · put a sunscreen in the cart","page":"Shop","duration":1741,"failed":false},{"title":"Cart · open the Stripe form","page":"Cart","duration":608,"failed":false},{"title":"Stripe · type the invalid card number and click Pay","page":"Stripe","duration":9326,"failed":false},{"title":"Cart · check that the order is still in the cart","page":"Cart","duration":91,"failed":false}],"journey":{"Home":"unvisited","Shop":"passed","Cart":"passed","Stripe":"passed","Confirmation":"unvisited"},"annotations":["faker seed: FAKER_SEED=51338098673"],"reportLink":"playwright/index.html#?q=p%3Awebkit%20%22a%20card%20number%20with%20a%20wrong%20check%20digit%20is%20refused%22"},{"title":"the home page shows a temperature that calls for one of the shops","file":"regression/shop.spec.ts","project":"chromium","tags":["@regression"],"status":"passed","duration":564,"retries":0,"start":74911,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Achromium%20%22the%20home%20page%20shows%20a%20temperature%20that%20calls%20for%20one%20of%20the%20shops%22"},{"title":"the home page shows a temperature that calls for one of the shops","file":"regression/shop.spec.ts","project":"firefox","tags":["@regression"],"status":"passed","duration":1230,"retries":0,"start":52863,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Afirefox%20%22the%20home%20page%20shows%20a%20temperature%20that%20calls%20for%20one%20of%20the%20shops%22"},{"title":"the home page shows a temperature that calls for one of the shops","file":"regression/shop.spec.ts","project":"webkit","tags":["@regression"],"status":"passed","duration":1373,"retries":0,"start":98611,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Awebkit%20%22the%20home%20page%20shows%20a%20temperature%20that%20calls%20for%20one%20of%20the%20shops%22"},{"title":"the moisturizers page lists six products with a name and a price","file":"regression/shop.spec.ts","project":"chromium","tags":["@regression"],"status":"passed","duration":1053,"retries":0,"start":75481,"error":"","failedStep":null,"steps":[{"title":"Home · open the moisturizers","page":"Home","duration":848,"failed":false},{"title":"Shop · read the products","page":"Shop","duration":56,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"unvisited","Stripe":"unvisited","Confirmation":"unvisited"},"annotations":[],"reportLink":"playwright/index.html#?q=p%3Achromium%20%22the%20moisturizers%20page%20lists%20six%20products%20with%20a%20name%20and%20a%20price%22"},{"title":"the moisturizers page lists six products with a name and a price","file":"regression/shop.spec.ts","project":"firefox","tags":["@regression"],"status":"passed","duration":1851,"retries":0,"start":54104,"error":"","failedStep":null,"steps":[{"title":"Home · open the moisturizers","page":"Home","duration":1090,"failed":false},{"title":"Shop · read the products","page":"Shop","duration":194,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"unvisited","Stripe":"unvisited","Confirmation":"unvisited"},"annotations":[],"reportLink":"playwright/index.html#?q=p%3Afirefox%20%22the%20moisturizers%20page%20lists%20six%20products%20with%20a%20name%20and%20a%20price%22"},{"title":"the moisturizers page lists six products with a name and a price","file":"regression/shop.spec.ts","project":"webkit","tags":["@regression"],"status":"passed","duration":2483,"retries":0,"start":99990,"error":"","failedStep":null,"steps":[{"title":"Home · open the moisturizers","page":"Home","duration":1585,"failed":false},{"title":"Shop · read the products","page":"Shop","duration":81,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"unvisited","Stripe":"unvisited","Confirmation":"unvisited"},"annotations":[],"reportLink":"playwright/index.html#?q=p%3Awebkit%20%22the%20moisturizers%20page%20lists%20six%20products%20with%20a%20name%20and%20a%20price%22"},{"title":"the sunscreens page lists six products with a name and a price","file":"regression/shop.spec.ts","project":"chromium","tags":["@regression"],"status":"passed","duration":1069,"retries":0,"start":76541,"error":"","failedStep":null,"steps":[{"title":"Home · open the sunscreens","page":"Home","duration":857,"failed":false},{"title":"Shop · read the products","page":"Shop","duration":70,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"unvisited","Stripe":"unvisited","Confirmation":"unvisited"},"annotations":[],"reportLink":"playwright/index.html#?q=p%3Achromium%20%22the%20sunscreens%20page%20lists%20six%20products%20with%20a%20name%20and%20a%20price%22"},{"title":"the sunscreens page lists six products with a name and a price","file":"regression/shop.spec.ts","project":"firefox","tags":["@regression"],"status":"passed","duration":1666,"retries":0,"start":55966,"error":"","failedStep":null,"steps":[{"title":"Home · open the sunscreens","page":"Home","duration":1126,"failed":false},{"title":"Shop · read the products","page":"Shop","duration":135,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"unvisited","Stripe":"unvisited","Confirmation":"unvisited"},"annotations":[],"reportLink":"playwright/index.html#?q=p%3Afirefox%20%22the%20sunscreens%20page%20lists%20six%20products%20with%20a%20name%20and%20a%20price%22"},{"title":"the sunscreens page lists six products with a name and a price","file":"regression/shop.spec.ts","project":"webkit","tags":["@regression"],"status":"passed","duration":2618,"retries":0,"start":102481,"error":"","failedStep":null,"steps":[{"title":"Home · open the sunscreens","page":"Home","duration":1639,"failed":false},{"title":"Shop · read the products","page":"Shop","duration":106,"failed":false}],"journey":{"Home":"passed","Shop":"passed","Cart":"unvisited","Stripe":"unvisited","Confirmation":"unvisited"},"annotations":[],"reportLink":"playwright/index.html#?q=p%3Awebkit%20%22the%20sunscreens%20page%20lists%20six%20products%20with%20a%20name%20and%20a%20price%22"},{"title":"the cart counter counts the products added","file":"regression/shop.spec.ts","project":"chromium","tags":["@regression"],"status":"passed","duration":1303,"retries":0,"start":77616,"error":"","failedStep":null,"steps":[{"title":"Shop · start with an empty cart","page":"Shop","duration":5,"failed":false},{"title":"Shop · add two different products","page":"Shop","duration":75,"failed":false},{"title":"Cart · check that both products arrived","page":"Cart","duration":410,"failed":false}],"journey":{"Home":"unvisited","Shop":"passed","Cart":"passed","Stripe":"unvisited","Confirmation":"unvisited"},"annotations":[],"reportLink":"playwright/index.html#?q=p%3Achromium%20%22the%20cart%20counter%20counts%20the%20products%20added%22"},{"title":"the cart counter counts the products added","file":"regression/shop.spec.ts","project":"firefox","tags":["@regression"],"status":"passed","duration":1704,"retries":0,"start":57638,"error":"","failedStep":null,"steps":[{"title":"Shop · start with an empty cart","page":"Shop","duration":9,"failed":false},{"title":"Shop · add two different products","page":"Shop","duration":138,"failed":false},{"title":"Cart · check that both products arrived","page":"Cart","duration":578,"failed":false}],"journey":{"Home":"unvisited","Shop":"passed","Cart":"passed","Stripe":"unvisited","Confirmation":"unvisited"},"annotations":[],"reportLink":"playwright/index.html#?q=p%3Afirefox%20%22the%20cart%20counter%20counts%20the%20products%20added%22"},{"title":"the cart counter counts the products added","file":"regression/shop.spec.ts","project":"webkit","tags":["@regression"],"status":"passed","duration":2971,"retries":0,"start":105110,"error":"","failedStep":null,"steps":[{"title":"Shop · start with an empty cart","page":"Shop","duration":6,"failed":false},{"title":"Shop · add two different products","page":"Shop","duration":154,"failed":false},{"title":"Cart · check that both products arrived","page":"Cart","duration":677,"failed":false}],"journey":{"Home":"unvisited","Shop":"passed","Cart":"passed","Stripe":"unvisited","Confirmation":"unvisited"},"annotations":[],"reportLink":"playwright/index.html#?q=p%3Awebkit%20%22the%20cart%20counter%20counts%20the%20products%20added%22"},{"title":"adding the same product twice puts it in the cart twice","file":"regression/shop.spec.ts","project":"chromium","tags":["@regression","@known-bug"],"status":"known-bug","duration":1142,"retries":0,"start":78925,"error":"Error: The cart should hold both units of the product\n\nexpect(received).toHaveLength(expected)\n\nExpected length: 2\nReceived length: 1\nReceived array:  [{\"name\": \"Vassily Brilliant SPF-30\", \"price\": 116}]\n\n  100 |             await cart.readItems(),\n  101 |             'The cart should hold both units of the product',\n> 102 |         ).toHaveLength(2);\n      |           ^","failedStep":null,"steps":[],"journey":null,"annotations":["known bug: The counter says 2 items, the cart holds 1","fail: "],"reportLink":"playwright/index.html#?q=p%3Achromium%20%22adding%20the%20same%20product%20twice%20puts%20it%20in%20the%20cart%20twice%22"},{"title":"adding the same product twice puts it in the cart twice","file":"regression/shop.spec.ts","project":"firefox","tags":["@regression","@known-bug"],"status":"known-bug","duration":1764,"retries":0,"start":59349,"error":"Error: The cart should hold both units of the product\n\nexpect(received).toHaveLength(expected)\n\nExpected length: 2\nReceived length: 1\nReceived array:  [{\"name\": \"Vishy La Shield Sunscreen spf-30\", \"price\": 195}]\n\n  100 |             await cart.readItems(),\n  101 |             'The cart should hold both units of the product',\n> 102 |         ).toHaveLength(2);\n      |           ^","failedStep":null,"steps":[],"journey":null,"annotations":["known bug: The counter says 2 items, the cart holds 1","fail: "],"reportLink":"playwright/index.html#?q=p%3Afirefox%20%22adding%20the%20same%20product%20twice%20puts%20it%20in%20the%20cart%20twice%22"},{"title":"adding the same product twice puts it in the cart twice","file":"regression/shop.spec.ts","project":"webkit","tags":["@regression","@known-bug"],"status":"known-bug","duration":2440,"retries":0,"start":108091,"error":"Error: The cart should hold both units of the product\n\nexpect(received).toHaveLength(expected)\n\nExpected length: 2\nReceived length: 1\nReceived array:  [{\"name\": \"Vishy La Shield Sunscreen spf-30\", \"price\": 195}]\n\n  100 |             await cart.readItems(),\n  101 |             'The cart should hold both units of the product',\n> 102 |         ).toHaveLength(2);\n      |           ^","failedStep":null,"steps":[],"journey":null,"annotations":["known bug: The counter says 2 items, the cart holds 1","fail: "],"reportLink":"playwright/index.html#?q=p%3Awebkit%20%22adding%20the%20same%20product%20twice%20puts%20it%20in%20the%20cart%20twice%22"},{"title":"1 °C calls for moisturizers","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":12,"retries":0,"start":399,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%221%20%C2%B0C%20calls%20for%20moisturizers%22"},{"title":"18 °C calls for moisturizers","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":6,"retries":0,"start":439,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%2218%20%C2%B0C%20calls%20for%20moisturizers%22"},{"title":"19 °C calls for no shop","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":2,"retries":0,"start":645,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%2219%20%C2%B0C%20calls%20for%20no%20shop%22"},{"title":"34 °C calls for no shop","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":4,"retries":0,"start":647,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%2234%20%C2%B0C%20calls%20for%20no%20shop%22"},{"title":"35 °C calls for sunscreens","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":2,"retries":0,"start":653,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%2235%20%C2%B0C%20calls%20for%20sunscreens%22"},{"title":"49 °C calls for sunscreens","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":2,"retries":0,"start":661,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%2249%20%C2%B0C%20calls%20for%20sunscreens%22"},{"title":"reads 222 from \"Price: Rs. 222\"","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":1,"retries":0,"start":663,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%22reads%20222%20from%20%22Price%3A%20Rs.%20222%22%22"},{"title":"reads 140 from \"Price: 140\"","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":1,"retries":0,"start":669,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%22reads%20140%20from%20%22Price%3A%20140%22%22"},{"title":"reads 195 from \"195\"","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":4,"retries":0,"start":699,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%22reads%20195%20from%20%22195%22%22"},{"title":"reads 343 from \"Total: Rupees 343\"","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":1,"retries":0,"start":699,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%22reads%20343%20from%20%22Total%3A%20Rupees%20343%22%22"},{"title":"reads 343 from \"Pay INR ₹343.00\"","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":1,"retries":0,"start":707,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%22reads%20343%20from%20%22Pay%20INR%20%E2%82%B9343.00%22%22"},{"title":"reads 1234 from \"Pay INR ₹1,234.00\"","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":1,"retries":0,"start":709,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%22reads%201234%20from%20%22Pay%20INR%20%E2%82%B91%2C234.00%22%22"},{"title":"throws when there is no number","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":3,"retries":0,"start":712,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%22throws%20when%20there%20is%20no%20number%22"},{"title":"picks the cheapest product that matches","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":2,"retries":0,"start":713,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%22picks%20the%20cheapest%20product%20that%20matches%22"},{"title":"ignores case, as the shop writes \"spf-30\" too","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":1,"retries":0,"start":719,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%22ignores%20case%2C%20as%20the%20shop%20writes%20%22spf-30%22%20too%22"},{"title":"ignores cheaper products that do not match","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":1,"retries":0,"start":721,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%22ignores%20cheaper%20products%20that%20do%20not%20match%22"},{"title":"returns undefined when nothing matches","file":"unit/shopping-logic.spec.ts","project":"unit","tags":["@unit"],"status":"passed","duration":2,"retries":0,"start":725,"error":"","failedStep":null,"steps":[],"journey":null,"annotations":[],"reportLink":"playwright/index.html#?q=p%3Aunit%20%22returns%20undefined%20when%20nothing%20matches%22"}],"history":[{"number":"3","date":"2026-12-22T18:37:44.725Z","branch":"main","event":"push","status":"passed","passed":40,"failed":0,"flaky":1,"skipped":0,"total":41,"duration":91382,"url":"https://hossameldinmohamed.github.io/weather-shopper-playwright/runs/3/"},{"number":"4","date":"2026-12-23T12:59:23.493Z","branch":"main","event":"schedule","status":"passed","passed":40,"failed":0,"flaky":1,"skipped":0,"total":41,"duration":110659,"url":"https://hossameldinmohamed.github.io/weather-shopper-playwright/runs/4/"}],"runs":[{"number":"4","date":"2026-12-23T12:59:23.493Z","branch":"main","event":"schedule","status":"passed","passed":40,"failed":0,"flaky":1,"skipped":0,"total":41,"duration":110659,"url":"https://hossameldinmohamed.github.io/weather-shopper-playwright/runs/4/"},{"number":"3","date":"2026-12-22T18:37:44.725Z","branch":"main","event":"push","status":"passed","passed":40,"failed":0,"flaky":1,"skipped":0,"total":41,"duration":91382,"url":"https://hossameldinmohamed.github.io/weather-shopper-playwright/runs/3/"}],"journey":["Home","Shop","Cart","Stripe","Confirmation"],"reports":["playwright","allure"]};
+
+            const COLORS = {
+                passed: 'var(--pass)',
+                failed: 'var(--fail)',
+                flaky: 'var(--flaky)',
+                skipped: 'var(--skip)',
+                'known-bug': 'var(--bug)',
+            };
+            const LABELS = {
+                passed: 'Passed',
+                failed: 'Failed',
+                flaky: 'Flaky',
+                skipped: 'Skipped',
+                'known-bug': 'Known bug',
+            };
+            const ICONS = { Home: '🌡️', Shop: '🛍️', Cart: '🛒', Stripe: '💳', Confirmation: '✅' };
+            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            const $ = (id) => document.getElementById(id);
+            const el = (tag, attrs = {}, ...children) => {
+                const node = document.createElement(tag);
+                for (const [k, v] of Object.entries(attrs)) {
+                    if (k === 'style') node.style.cssText = v;
+                    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+                    else node.setAttribute(k, v);
+                }
+                for (const child of children.flat())
+                    node.append(
+                        child instanceof Node ? child : document.createTextNode(String(child)),
+                    );
+                return node;
+            };
+            const svg = (tag, attrs = {}) => {
+                const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+                for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+                return node;
+            };
+            const secs = (ms) =>
+                ms >= 60000
+                    ? `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`
+                    : `${(ms / 1000).toFixed(1)}s`;
+            const tip = $('tip');
+            const showTip = (e, text) => {
+                tip.textContent = text;
+                tip.style.opacity = 1;
+                tip.style.left = Math.min(e.clientX + 14, innerWidth - 330) + 'px';
+                tip.style.top = e.clientY + 14 + 'px';
+            };
+            const hideTip = () => {
+                tip.style.opacity = 0;
+            };
+
+            function countUp(node, to, suffix = '', decimals = 0) {
+                if (reduced) {
+                    node.textContent = to.toFixed(decimals) + suffix;
+                    return;
+                }
+                const start = performance.now(),
+                    length = 1200;
+                const tick = (now) => {
+                    const p = Math.min(1, (now - start) / length),
+                        eased = 1 - Math.pow(1 - p, 3);
+                    node.textContent = (to * eased).toFixed(decimals) + suffix;
+                    if (p < 1) requestAnimationFrame(tick);
+                };
+                requestAnimationFrame(tick);
+            }
+
+            // --------------------------------------------------------- header
+            const run = DATA.run;
+            $('badge').classList.add(run.status);
+            $('badge').querySelector('span').textContent =
+                run.status === 'passed' ? 'PASSED' : 'FAILED';
+            const meta = [
+                ['Run', '#' + run.number],
+                ['Branch', run.branch],
+                ['Commit', run.sha || '–'],
+                ['Trigger', run.event],
+                ['Started', new Date(run.startedAt).toLocaleString()],
+                ['Duration', secs(run.duration)],
+                ['Suite', run.suite],
+                ['Shop', run.shop],
+                ['Weather', run.mockWeather ? 'mocked' : 'live'],
+                ['Playwright', run.playwright],
+                ['Faker seed', run.seed || '–'],
+            ];
+            $('meta').append(...meta.map(([k, v]) => el('span', {}, k + ' ', el('b', {}, v))));
+            const links = [
+                ['🎭 Playwright report', DATA.reports.includes('playwright') && 'playwright/'],
+                ['📈 Allure report', DATA.reports.includes('allure') && 'allure/'],
+                ['⚙️ Workflow run', run.actionsUrl],
+                ['🔀 Commit', run.commitUrl],
+                ['📁 Repository', run.repoUrl],
+            ].filter(([, href]) => href);
+            $('links').append(...links.map(([label, href]) => el('a', { href }, label)));
+
+            // --------------------------------------------------------- KPIs
+            const t = DATA.totals;
+            const kpis = [
+                ['Tests', t.total, 'var(--accent)'],
+                ['Passed', t.passed, 'var(--pass)'],
+                ['Failed', t.failed, 'var(--fail)'],
+                ['Flaky', t.flaky, 'var(--flaky)'],
+                ['Known bugs', t['known-bug'], 'var(--bug)'],
+                ['Pass rate', t.passRate, 'var(--accent-2)', '%', t.passRate % 1 ? 1 : 0],
+            ];
+            kpis.forEach(([label, value, color, suffix, decimals], i) => {
+                const n = el('div', { class: 'n', style: `color:${color}` }, '0');
+                $('kpis').append(
+                    el(
+                        'div',
+                        {
+                            class: 'panel kpi reveal',
+                            style: `--c:${color}; animation-delay:${0.08 + i * 0.04}s`,
+                        },
+                        n,
+                        el('div', { class: 'l' }, label),
+                    ),
+                );
+                setTimeout(() => countUp(n, value, suffix || '', decimals || 0), 250 + i * 60);
+            });
+
+            // --------------------------------------------------------- donut
+            (() => {
+                const r = 90,
+                    c = 2 * Math.PI * r;
+                const box = svg('svg', { viewBox: '0 0 230 230' });
+                box.append(svg('circle', { cx: 115, cy: 115, r, stroke: '#1e293b' }));
+                let offset = 0;
+                for (const key of ['passed', 'known-bug', 'flaky', 'failed', 'skipped']) {
+                    const n = t[key];
+                    if (!n) continue;
+                    const len = (n / t.total) * c;
+                    const seg = svg('circle', {
+                        cx: 115,
+                        cy: 115,
+                        r,
+                        class: 'seg',
+                        stroke: COLORS[key],
+                        'stroke-dasharray': `0 ${c}`,
+                        'stroke-dashoffset': -offset,
+                    });
+                    seg.addEventListener('mousemove', (e) => showTip(e, `${LABELS[key]}: ${n}`));
+                    seg.addEventListener('mouseleave', hideTip);
+                    box.append(seg);
+                    setTimeout(
+                        () => seg.setAttribute('stroke-dasharray', `${len} ${c - len}`),
+                        300,
+                    );
+                    offset += len;
+                    $('legend').append(
+                        el(
+                            'span',
+                            {},
+                            el('i', { style: `background:${COLORS[key]}` }),
+                            `${LABELS[key]} ${n}`,
+                        ),
+                    );
+                }
+                const n = el('div', { class: 'n' }, '0');
+                $('donut').append(
+                    box,
+                    el(
+                        'div',
+                        { class: 'center' },
+                        n,
+                        el('div', { class: 'l', style: 'color:var(--muted)' }, 'pass rate'),
+                    ),
+                );
+                setTimeout(() => countUp(n, t.passRate, '%', t.passRate % 1 ? 1 : 0), 300);
+            })();
+
+            // --------------------------------------------------------- browsers
+            const SCREENS = {
+                chromium: 'Desktop · 1280×720',
+                firefox: 'Desktop · 1920×1080',
+                webkit: 'iPhone 12 · 390×844',
+                unit: 'No browser · logic only',
+            };
+            for (const p of DATA.projects) {
+                const bar = el('div', { class: 'bar' });
+                const parts = ['passed', 'known-bug', 'flaky', 'failed', 'skipped'].filter(
+                    (k) => p[k],
+                );
+                const spans = parts.map((k) => el('span', { style: `background:${COLORS[k]}` }));
+                bar.append(...spans);
+                setTimeout(
+                    () =>
+                        parts.forEach((k, i) => {
+                            spans[i].style.width = (p[k] / p.total) * 100 + '%';
+                        }),
+                    350,
+                );
+                $('browsers').append(
+                    el(
+                        'div',
+                        { class: 'browser' },
+                        el('div', { class: 'name' }, p.name, el('small', {}, secs(p.duration))),
+                        el(
+                            'div',
+                            { style: 'color:var(--muted);font-size:12.5px' },
+                            SCREENS[p.name] || '',
+                        ),
+                        bar,
+                        el(
+                            'div',
+                            { class: 'nums' },
+                            `✅ ${p.passed}`,
+                            `❌ ${p.failed}`,
+                            `⚠️ ${p.flaky}`,
+                            `🐞 ${p['known-bug']}`,
+                        ),
+                    ),
+                );
+            }
+
+            // --------------------------------------------------------- journey
+            (() => {
+                const withJourney = DATA.tests.filter((x) => x.journey);
+                if (!withJourney.length) {
+                    $('journey').remove();
+                    return;
+                }
+                const select = $('journey-test');
+                withJourney.forEach((x, i) =>
+                    select.append(
+                        el(
+                            'option',
+                            { value: i },
+                            `${x.status === 'failed' ? '❌' : x.status === 'flaky' ? '⚠️' : '✅'} ${x.title} · ${x.project}`,
+                        ),
+                    ),
+                );
+                const first = Math.max(
+                    0,
+                    withJourney.findIndex((x) => x.status === 'failed'),
+                );
+                select.value = first;
+
+                const W = 1000,
+                    H = 190,
+                    pages = DATA.journey,
+                    gap = W / pages.length;
+                const map = svg('svg', {
+                    viewBox: `0 0 ${W} ${H}`,
+                    role: 'img',
+                    'aria-label': 'Pages of the shop the test went through',
+                });
+                const defs = svg('defs');
+                const grad = svg('linearGradient', { id: 'flow' });
+                grad.append(
+                    svg('stop', { offset: '0', 'stop-color': '#38bdf8' }),
+                    svg('stop', { offset: '1', 'stop-color': '#818cf8' }),
+                );
+                defs.append(grad);
+                map.append(defs);
+                const cx = (i) => gap * i + gap / 2,
+                    cy = 85;
+                const edges = pages.slice(1).map((_, i) => {
+                    const d = `M ${cx(i) + 60} ${cy} C ${cx(i) + 95} ${cy - 55}, ${cx(i + 1) - 95} ${cy - 55}, ${cx(i + 1) - 60} ${cy}`;
+                    const path = svg('path', { d, class: 'edge' });
+                    map.append(path);
+                    return path;
+                });
+                const nodes = pages.map((page, i) => {
+                    const g = svg('g', { class: 'node' });
+                    g.append(
+                        svg('rect', {
+                            x: cx(i) - 60,
+                            y: cy - 48,
+                            width: 120,
+                            height: 96,
+                            rx: 18,
+                            class: 'ring',
+                        }),
+                    );
+                    g.append(
+                        svg('rect', { x: cx(i) - 60, y: cy - 48, width: 120, height: 96, rx: 18 }),
+                    );
+                    const icon = svg('text', { x: cx(i), y: cy - 4, class: 'icon' });
+                    icon.textContent = ICONS[page];
+                    const label = svg('text', { x: cx(i), y: cy + 30 });
+                    label.textContent = page;
+                    g.append(icon, label);
+                    map.append(g);
+                    return g;
+                });
+                const packet = svg('circle', { r: 7, class: 'packet', opacity: 0 });
+                map.append(packet);
+                $('journey-map').append(map);
+
+                let anim;
+                function show(test) {
+                    const j = test.journey;
+                    nodes.forEach((g, i) => {
+                        g.setAttribute(
+                            'class',
+                            'node ' + (j[pages[i]] === 'unvisited' ? '' : j[pages[i]]),
+                        );
+                    });
+                    edges.forEach((e, i) => {
+                        const a = j[pages[i]],
+                            b = j[pages[i + 1]];
+                        e.setAttribute(
+                            'class',
+                            'edge' +
+                                (a !== 'unvisited' && b === 'passed'
+                                    ? ' on'
+                                    : a !== 'unvisited' && b === 'failed'
+                                      ? ' bad'
+                                      : ''),
+                        );
+                    });
+                    const reached = pages.reduce(
+                        (last, p, i) => (j[p] !== 'unvisited' ? i : last),
+                        0,
+                    );
+                    if (anim) cancelAnimationFrame(anim);
+                    if (!reduced) {
+                        const start = performance.now(),
+                            per = 700;
+                        const step = (now) => {
+                            const pos = ((now - start) / per) % (reached + 1.2);
+                            const i = Math.min(Math.floor(pos), reached);
+                            let x, y;
+                            if (i >= reached) {
+                                x = cx(reached);
+                                y = cy - 48;
+                            } else {
+                                const f = pos - i,
+                                    path = edges[i],
+                                    len = path.getTotalLength(),
+                                    pt = path.getPointAtLength(len * f);
+                                x = pt.x;
+                                y = pt.y;
+                            }
+                            packet.setAttribute('cx', x);
+                            packet.setAttribute('cy', y);
+                            packet.setAttribute('opacity', 1);
+                            anim = requestAnimationFrame(step);
+                        };
+                        anim = requestAnimationFrame(step);
+                    }
+                    const note = $('journey-note');
+                    note.textContent = '';
+                    if (test.status === 'failed')
+                        note.append(
+                            'Broke at ',
+                            el('b', {}, test.failedStep || pages[reached]),
+                            ` on ${test.project}.`,
+                        );
+                    else
+                        note.append(
+                            `Went through ${reached + 1} of ${pages.length} pages in `,
+                            el('b', {}, secs(test.duration)),
+                            ` on ${test.project}.`,
+                        );
+                }
+                select.addEventListener('change', () => show(withJourney[select.value]));
+                show(withJourney[first]);
+            })();
+
+            // --------------------------------------------------------- timeline
+            (() => {
+                const ran = DATA.tests.filter((x) => x.status !== 'skipped');
+                const end = Math.max(1, ...ran.map((x) => x.start + x.duration));
+                for (const p of DATA.projects) {
+                    const track = el('div', { class: 'track' });
+                    ran.filter((x) => x.project === p.name).forEach((x, i) => {
+                        const bar = el('div', {
+                            class: 't',
+                            style: `left:${(Math.max(0, x.start) / end) * 100}%; width:${Math.max(0.4, (x.duration / end) * 100)}%; background:${COLORS[x.status]}; animation-delay:${0.5 + i * 0.03}s`,
+                        });
+                        bar.addEventListener('mousemove', (e) =>
+                            showTip(
+                                e,
+                                `${x.title} · ${secs(x.duration)}${x.retries ? ` · ${x.retries} retry` : ''}`,
+                            ),
+                        );
+                        bar.addEventListener('mouseleave', hideTip);
+                        track.append(bar);
+                    });
+                    $('timeline').append(
+                        el('div', { class: 'lane' }, el('div', { class: 'who' }, p.name), track),
+                    );
+                }
+                $('timeline').append(
+                    el(
+                        'div',
+                        { class: 'axis' },
+                        el('span', {}, '0s'),
+                        el('span', {}, secs(end / 2)),
+                        el('span', {}, secs(end)),
+                    ),
+                );
+            })();
+
+            // --------------------------------------------------------- history
+            (() => {
+                const h = DATA.history;
+                $('history-title').textContent = run.isDefaultBranch
+                    ? `History of main · last ${h.length} runs`
+                    : `History of main · this run (${run.branch}) highlighted`;
+                if (!h.length) {
+                    $('history-chart').append(
+                        el(
+                            'div',
+                            { class: 'empty' },
+                            'The history starts with the first run on main.',
+                        ),
+                    );
+                } else {
+                    const W = 1000,
+                        H = 200,
+                        pad = 24,
+                        bw = Math.min(46, (W - pad * 2) / h.length - 8);
+                    const box = svg('svg', {
+                        viewBox: `0 0 ${W} ${H}`,
+                        preserveAspectRatio: 'none',
+                    });
+                    const max = Math.max(...h.map((r) => r.total), 1);
+                    const x = (i) => pad + ((W - pad * 2) / h.length) * (i + 0.5);
+                    const points = [];
+                    h.forEach((r, i) => {
+                        let y = H - pad;
+                        for (const [key, color] of [
+                            ['passed', 'var(--pass)'],
+                            ['flaky', 'var(--flaky)'],
+                            ['failed', 'var(--fail)'],
+                            ['skipped', 'var(--skip)'],
+                        ]) {
+                            const height = ((r[key] || 0) / max) * (H - pad * 2);
+                            if (!height) continue;
+                            y -= height;
+                            const rect = svg('rect', {
+                                x: x(i) - bw / 2,
+                                y,
+                                width: bw,
+                                height,
+                                fill: color,
+                                rx: 3,
+                                class: 'hbar',
+                                style: `animation-delay:${0.3 + i * 0.04}s`,
+                                opacity: r.current ? 1 : 0.85,
+                            });
+                            rect.addEventListener('mousemove', (e) =>
+                                showTip(
+                                    e,
+                                    `Run #${r.number}${r.current ? ' (this run)' : ''} · ${r.passed} passed, ${r.failed} failed, ${r.flaky} flaky · ${new Date(r.date).toLocaleDateString()}`,
+                                ),
+                            );
+                            rect.addEventListener('mouseleave', hideTip);
+                            if (r.url)
+                                rect.addEventListener('click', () => {
+                                    location.href = r.url;
+                                });
+                            box.append(rect);
+                        }
+                        if (r.current)
+                            box.append(
+                                svg('rect', {
+                                    x: x(i) - bw / 2 - 4,
+                                    y: pad - 6,
+                                    width: bw + 8,
+                                    height: H - pad * 2 + 12,
+                                    fill: 'none',
+                                    stroke: 'var(--accent)',
+                                    'stroke-dasharray': '4 4',
+                                    rx: 6,
+                                }),
+                            );
+                        const ran = r.total - (r.skipped || 0);
+                        points.push(
+                            `${x(i)},${pad + (1 - (ran ? (ran - r.failed) / ran : 1)) * (H - pad * 2) * 0.9}`,
+                        );
+                    });
+                    if (points.length > 1)
+                        box.append(svg('polyline', { points: points.join(' '), class: 'trend' }));
+                    $('history-chart').append(box);
+                }
+                for (const r of DATA.runs) {
+                    const a = el(
+                        'a',
+                        { href: r.url || '#', class: r.number === run.number ? 'current' : '' },
+                        `${r.status === 'passed' ? '✅' : '❌'} #${r.number}`,
+                        el('span', { style: 'color:var(--muted)' }, r.branch),
+                    );
+                    $('runs').append(a);
+                }
+            })();
+
+            // --------------------------------------------------------- tests table
+            (() => {
+                let filter = DATA.totals.failed ? 'failed' : 'all',
+                    query = '';
+                const chips = ['all', 'failed', 'flaky', 'passed', 'known-bug', 'skipped'].filter(
+                    (k) => k === 'all' || DATA.tests.some((x) => x.status === k),
+                );
+                const search = el('input', {
+                    class: 'search',
+                    placeholder: 'Search tests…',
+                    'aria-label': 'Search tests',
+                });
+                const chipNodes = chips.map((k) =>
+                    el(
+                        'button',
+                        {
+                            class: 'chip',
+                            onclick: () => {
+                                filter = k;
+                                render();
+                            },
+                        },
+                        k === 'all'
+                            ? `All ${DATA.tests.length}`
+                            : `${LABELS[k]} ${DATA.tests.filter((x) => x.status === k).length}`,
+                    ),
+                );
+                search.addEventListener('input', () => {
+                    query = search.value.toLowerCase();
+                    render();
+                });
+                $('filters').append(...chipNodes, search);
+
+                function row(x) {
+                    const r = el('div', { class: 'row' });
+                    const steps = el(
+                        'ul',
+                        { class: 'steps' },
+                        x.steps.map((s) =>
+                            el(
+                                'li',
+                                { class: s.failed ? 'bad' : '' },
+                                el('span', {}, (s.failed ? '✖ ' : '✓ ') + s.title),
+                                el('span', {}, secs(s.duration)),
+                            ),
+                        ),
+                    );
+                    const inner = el(
+                        'div',
+                        { class: 'inner' },
+                        x.steps.length ? steps : '',
+                        x.error && x.status === 'flaky'
+                            ? el(
+                                  'div',
+                                  { style: 'color:var(--flaky);font-size:13px;margin-bottom:6px' },
+                                  'Passed on a retry. The attempt that failed said:',
+                              )
+                            : '',
+                        x.error ? el('pre', { class: 'err' }, x.error) : '',
+                        x.annotations.length
+                            ? el(
+                                  'div',
+                                  { style: 'color:var(--muted);font-size:13px;margin-bottom:8px' },
+                                  x.annotations.join(' · '),
+                              )
+                            : '',
+                        DATA.reports.includes('playwright')
+                            ? el(
+                                  'a',
+                                  { href: x.reportLink },
+                                  '🎭 Open in the Playwright report: steps, trace, screenshot and video →',
+                              )
+                            : '',
+                    );
+                    r.append(
+                        el(
+                            'button',
+                            {
+                                'aria-expanded': 'false',
+                                onclick: (e) => {
+                                    r.classList.toggle('open');
+                                    e.currentTarget.setAttribute(
+                                        'aria-expanded',
+                                        r.classList.contains('open'),
+                                    );
+                                },
+                            },
+                            el('span', {
+                                class: 'dot',
+                                style: `background:${COLORS[x.status]}`,
+                                title: LABELS[x.status],
+                            }),
+                            el(
+                                'span',
+                                { class: 'ttl' },
+                                x.title,
+                                ...x.tags.map((tg) => el('span', { class: 'tag' }, tg)),
+                                el(
+                                    'small',
+                                    {},
+                                    `${x.file}${x.retries ? ` · ${x.retries} retry` : ''}${x.failedStep ? ` · failed at: ${x.failedStep}` : ''}`,
+                                ),
+                            ),
+                            el('span', { class: 'right' }, x.project),
+                            el('span', { class: 'right' }, secs(x.duration)),
+                        ),
+                        el('div', { class: 'details' }, el('div', {}, inner)),
+                    );
+                    return r;
+                }
+                function render() {
+                    chipNodes.forEach((c, i) => c.classList.toggle('on', chips[i] === filter));
+                    const list = DATA.tests.filter(
+                        (x) =>
+                            (filter === 'all' || x.status === filter) &&
+                            (!query ||
+                                `${x.title} ${x.project} ${x.tags.join(' ')}`
+                                    .toLowerCase()
+                                    .includes(query)),
+                    );
+                    $('tests').replaceChildren(
+                        ...(list.length
+                            ? list.map(row)
+                            : [el('div', { class: 'empty' }, 'No test matches.')]),
+                    );
+                }
+                render();
+            })();
+
+            $('footer').append(
+                'Built by scripts/build-dashboard.mjs from the Playwright JSON report · ',
+                run.repoUrl ? el('a', { href: run.repoUrl }, run.repository) : 'local run',
+            );
+        </script>
+    </body>
+</html>
